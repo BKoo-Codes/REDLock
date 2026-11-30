@@ -18,7 +18,7 @@ def main():
 
     parser.add_argument("--target_name", type=str, default="hsa-miR-141-3p", help="Target miRNA name")
     parser.add_argument("--target_seq", type=str, default="UAACACUGUCUGGUAAAGAUGG", help="Target miRNA sequence")
-    parser.add_argument("--num_candidates", type=int, default=10, help="Number of candidates to assemble before analysis")
+    parser.add_argument("--num_candidates", type=int, default=2000, help="Number of candidates to assemble before analysis")
     parser.add_argument("--output", type=str, default="results/padlock_results.xlsx", help="Output Excel file path")
     parser.add_argument("--skip_blast", action="store_true", help="Skip NCBI BLAST validation (faster)")
     parser.add_argument("--dg_threshold", type=float, default=-5.0, help="Delta G threshold for stability filtering")
@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--pool_seed", type=int, default=15, help="Seeds POOL generation (notebook used random.seed(15))")
     parser.add_argument("--seed_offset", type=int, default=0, help="Assembly seed start. Notebook used 0. (NOTE: this is NOT the pool seed)")
     parser.add_argument("--pool_samples", type=int, default=500000, help="Random samples per pool length")
-    parser.add_argument("--blast_count", type=int, default=5, help="Number of candidates to keep after BLAST validation")
+    parser.add_argument("--blast_count", type=int, default=3, help="Number of candidates to keep after BLAST validation")
     parser.add_argument("--cas12a_tm_min", type=float, default=45.0, help="Minimum Cas12a core Tm (°C)")
     parser.add_argument("--cas12a_tm_max", type=float, default=63.0, help="Maximum Cas12a core Tm (°C)")
     parser.add_argument("--pool_file", type=str, default=None, help="Pool cache file. Default: a name derived from the pool parameters")

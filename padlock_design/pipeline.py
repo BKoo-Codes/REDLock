@@ -21,6 +21,39 @@ from .thermo import run_rnafold_dna, RNAfoldError, RNAfoldNotFoundError
 
 POOL_CACHE_VERSION = 2
 
+# ===== Penalty model parameters =====
+# Manuscript Sections 2.4-2.5 (feature definitions, Eqs. 2-7) and Fig. S9.
+#
+# Weights were re-estimated on the expanded training set of 24 miR-21-5p
+# padlock probes. The earlier 18-probe fit (gc_low 4.176, gc_high 2.453,
+# dg 3.026, arm 5.172, cas 2.854) is superseded by these values.
+PENALTY_WEIGHTS = {
+    "gc_low":  3.88,   # w1: AT-rich spacer (GC% < 40)
+    "gc_high": 2.23,   # w2: GC-rich spacer (GC% > 60)
+    "dg":      3.39,   # w3: global self-folding stability
+    "arm":     4.21,   # w4: fold involving a miRNA-binding arm
+    "cas":     2.60,   # w5: fold involving the Cas12a detection site
+}
+
+# f_dG = 1 / (1 + exp(SIGMOID_K * (dG_fold - SIGMOID_CENTER)))   -- Eq. (3).
+# k = 1.0 gave the highest LOOCV Spearman rho across the 21 tested
+# center/slope combinations (Fig. S11a); the code previously used k = 2.0.
+SIGMOID_CENTER = -4.0   # kcal/mol
+SIGMOID_K = 1.0
+
+# Candidates with dG_fold at or below this value are rejected as too stable
+# (Section 2.6). Keep in sync with the CLI/GUI defaults.
+DG_THRESHOLD_DEFAULT = -5.0
+
+# Local structural features are evaluated only when dG_fold is above this
+# value, which keeps them mutually exclusive with f_dG (Section 2.4).
+LOCAL_FEATURE_DG_CUTOFF = -5.0
+
+# Minimum paired nucleotides that activate the local structural features
+# (Section 2.4, Eq. 5). Highest LOOCV rho of the 20 combinations in Fig. S11b.
+ARM_PAIR_THRESHOLD = 4
+CAS_PAIR_THRESHOLD = 6
+
 
 def _pool_fingerprint(spacer_priorities, cas12a_priorities, num_samples,
                       gc_range_spacer, gc_range_cas, pool_seed, cas12a_tm_range):
@@ -153,6 +186,45 @@ def assemble_and_filter_padlocks(name, seq, spacer_pools, cas12a_pools, num_to_g
 
     return results
 
+def n_paired(segment):
+    """Number of base pairs involving a region of the MFE dot-bracket structure.
+
+    Manuscript Section 2.4 defines N_pair as "the larger of the numbers of
+    opening and closing brackets within that region", because a bracket inside
+    the region may pair with a partner outside it.
+
+    This replaces an earlier implementation that returned the longest run of
+    *consecutive* identical brackets. The two differ whenever pairing inside a
+    region is interrupted: for ".(((.......))).((((..(((........)))..))))" the
+    Cas12a window of PL-141-P3 holds 7 brackets but its longest run is 4, so the
+    old code left f_cas inactive and scored that probe 4.01 instead of the
+    published 6.60. Only this count definition reproduces every penalty score
+    reported in Tables S8 and S9.
+    """
+    return max(segment.count("("), segment.count(")"))
+
+
+def _local_structure_flags(structure, arm5_len, arm3_len, cas_start, cas_end, dg):
+    """f_arm and f_cas for one candidate (Section 2.4, Eq. 5).
+
+    Both features are evaluated only when dG_fold is above
+    LOCAL_FEATURE_DG_CUTOFF, which keeps them mutually exclusive with f_dG.
+    f_arm covers *either* miRNA-binding arm, as the manuscript specifies; the
+    3' arm never reached the threshold in the published probe sets, so including
+    it reproduces all eight reported penalty scores unchanged.
+    """
+    if dg <= LOCAL_FEATURE_DG_CUTOFF:
+        return 0.0, 0.0
+
+    arm_pairs = n_paired(structure[0:arm5_len])
+    if arm3_len:
+        arm_pairs = max(arm_pairs, n_paired(structure[len(structure) - arm3_len:]))
+
+    f_arm = 1.0 if arm_pairs >= ARM_PAIR_THRESHOLD else 0.0
+    f_cas = 1.0 if n_paired(structure[cas_start:cas_end]) >= CAS_PAIR_THRESHOLD else 0.0
+    return f_arm, f_cas
+
+
 def _penalty_features(row):
     """Accessibility-aware penalty (ported from validated notebook). Lower = better."""
     spacer = str(row.get("Spacer (Pad)", ""))
@@ -161,6 +233,10 @@ def _penalty_features(row):
         arm_len = int(row.get("miRNA 5' Arm len", 0))
     except Exception:
         arm_len = 0
+    try:
+        arm3_len = int(row.get("miRNA 3' Arm len", 0))
+    except Exception:
+        arm3_len = 0
     cas_start = arm_len + len(spacer)
     cas_end = cas_start + len(cas12a)
     gc_pct = (sum(1 for b in spacer if b in "GC") / len(spacer) * 100.0) if spacer else 0.0
@@ -170,24 +246,12 @@ def _penalty_features(row):
         dg = 0.0
     st = str(row.get("Secondary Structure", "")).strip()
 
-    def max_paired_run(segment):
-        run = mx = 0; prev = ""
-        for c in segment:
-            if c in "()":
-                run = run + 1 if c == prev else 1
-                mx = max(mx, run)
-            else:
-                run = 0
-            prev = c
-        return mx
-
     f_gc_low  = 1.0 if gc_pct < 40 else 0.0
     f_gc_high = 1.0 if gc_pct > 60 else 0.0
-    f_dg = 1.0 / (1.0 + math.exp(2.0 * (dg - (-4.0))))
-    f_arm = 0.0 if dg <= -5.0 else (1.0 if max_paired_run(st[0:arm_len]) >= 4 else 0.0)
-    f_cas = 0.0 if dg <= -5.0 else (1.0 if max_paired_run(st[cas_start:cas_end]) >= 6 else 0.0)
+    f_dg = 1.0 / (1.0 + math.exp(SIGMOID_K * (dg - SIGMOID_CENTER)))
+    f_arm, f_cas = _local_structure_flags(st, arm_len, arm3_len, cas_start, cas_end, dg)
 
-    W = {"gc_low": 4.176, "gc_high": 2.453, "dg": 3.026, "arm": 5.172, "cas": 2.854}
+    W = PENALTY_WEIGHTS
     penalty = (W["gc_low"] * f_gc_low + W["gc_high"] * f_gc_high +
                W["dg"] * f_dg + W["arm"] * f_arm + W["cas"] * f_cas)
     warn = []
@@ -197,13 +261,19 @@ def _penalty_features(row):
 
 
 def calc_penalty_score(row):
-    """EXACT copy of the notebook's calc_penalty_score (returns pd.Series, joined below).
-    Kept byte-for-byte identical so the sort input DataFrame is built the same way
-    as the notebook -> identical quicksort tie order."""
+    """Penalty score for one candidate (returns pd.Series, joined below).
+
+    The DataFrame is still built exactly as in the validated notebook (a
+    Series-returning apply joined onto the frame, then a plain sort_values with
+    no kind=), so the quicksort tie order is unchanged. Only the model
+    parameters now come from the shared module-level constants above instead of
+    being duplicated here, so the two scoring paths can no longer drift apart.
+    """
     spacer  = str(row['Spacer (Pad)'])
     cas12a  = str(row['Cas12a Core (Pad)'])
 
     arm_len   = int(row["miRNA 5' Arm len"])
+    arm3_len  = int(row.get("miRNA 3' Arm len", 0) or 0)
     cas_start = arm_len + len(spacer)
     cas_end   = cas_start + len(cas12a)
 
@@ -212,26 +282,14 @@ def calc_penalty_score(row):
     dg = row['Calculated ΔG']
     st = str(row['Secondary Structure']).strip()
 
-    def _mpr(segment):
-        run = mx = 0; prev = ''
-        for c in segment:
-            if c in '()':
-                run = run + 1 if c == prev else 1
-                mx = max(mx, run)
-            else:
-                run = 0
-            prev = c
-        return mx
-
     fgl = 1.0 if gc_pct < 40 else 0.0
     fgh = 1.0 if gc_pct > 60 else 0.0
-    fdg = 1.0 / (1.0 + math.exp(2.0 * (dg - (-4.0))))
-    far = 0.0 if dg <= -5.0 else (1.0 if _mpr(st[0:arm_len]) >= 4 else 0.0)
-    fcs = 0.0 if dg <= -5.0 else (1.0 if _mpr(st[cas_start:cas_end]) >= 6 else 0.0)
+    fdg = 1.0 / (1.0 + math.exp(SIGMOID_K * (dg - SIGMOID_CENTER)))
+    far, fcs = _local_structure_flags(st, arm_len, arm3_len, cas_start, cas_end, dg)
 
-    W = {'w_gc_low':4.176,'w_gc_high':2.453,'w_dg':3.026,'w_arm':5.172,'w_cas':2.854}
-    penalty = (W['w_gc_low']*fgl + W['w_gc_high']*fgh + W['w_dg']*fdg +
-               W['w_arm']*far + W['w_cas']*fcs)
+    W = PENALTY_WEIGHTS
+    penalty = (W['gc_low']*fgl + W['gc_high']*fgh + W['dg']*fdg +
+               W['arm']*far + W['cas']*fcs)
 
     warn = []
     if far == 1: warn.append('arm')
@@ -249,7 +307,7 @@ def calc_penalty_score(row):
     })
 
 
-def analyze_and_sort_padlocks(df, dg_threshold=-3.5, rnafold_path=None, progress_cb=None):
+def analyze_and_sort_padlocks(df, dg_threshold=DG_THRESHOLD_DEFAULT, rnafold_path=None, progress_cb=None):
     """
     Analyzes sequences and filters out candidates with ΔG <= threshold (too stable).
     Returns a filtered dataframe sorted by stability.
@@ -319,7 +377,7 @@ def analyze_and_sort_padlocks(df, dg_threshold=-3.5, rnafold_path=None, progress
     print("-" * 85)
     print(f"Filtering complete!")
     print(f" - Total Processed: {initial_count}")
-    print(f" - Rejected (ΔG < {dg_threshold}): {rejected_count}")
+    print(f" - Rejected (ΔG <= {dg_threshold}): {rejected_count}")
     print(f" - Survivors: {len(sorted_df)}")
     print("-" * 85 + "\n")
     

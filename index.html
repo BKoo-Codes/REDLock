@@ -4,7 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>REDLock · Padlock Probe Design for miRNA Detection</title>
-<meta name="description" content="Automated design and validation of padlock probes for miRNA detection with RCA and CRISPR-Cas12a. Built at CMDx Lab, Hallym University.">
+<meta name="description" content="REDLock designs and ranks padlock probes for one-pot RCA-CRISPR/Cas12a microRNA detection, using an interpretable penalty model. Built at CMDx Lab, Hallym University.">
+<link rel="canonical" href="https://bkoo-codes.github.io/REDLock/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%2322d3ee' stroke-width='2.4'/%3E%3Cpath d='M16 4C9 9 9 14 16 16c7 2 7 7 0 12' fill='none' stroke='%233ef2b3' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%239b7bff'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bkoo-codes.github.io/REDLock/">
+<meta property="og:title" content="REDLock · Padlock Probe Design for miRNA Detection">
+<meta property="og:description" content="From a target miRNA to ranked, sequence-validated padlock probes for RCA and CRISPR-Cas12a readout.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="REDLock · Padlock Probe Design for miRNA Detection">
+<meta name="twitter:description" content="From a target miRNA to ranked, sequence-validated padlock probes for RCA and CRISPR-Cas12a readout.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -112,7 +121,7 @@ nav{display:flex;align-items:center;justify-content:space-between;height:66px}
 .figure-wrap::after{content:"";position:absolute;inset:-1px;border-radius:22px;padding:1px;
   background:var(--grad-line);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;opacity:.7;pointer-events:none}
-.figure-wrap .cap{font-family:var(--font-mono);font-size:.7rem;color:var(--muted);letter-spacing:.06em;padding:4px 8px 2px;display:flex;justify-content:space-between}
+.figure-wrap .cap{font-family:var(--font-mono);font-size:.7rem;color:var(--muted);letter-spacing:.06em;padding:4px 8px 2px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
 .padlock-svg{width:100%;height:auto;display:block}
 .bp{stroke:rgba(198,242,255,.92);stroke-width:2.6;stroke-linecap:round}
 .lbl{font-family:var(--font-display);font-weight:700;fill:#eaf0ff;paint-order:stroke;stroke:#080b16;stroke-width:4px;stroke-linejoin:round}
@@ -141,7 +150,7 @@ section{padding:92px 0;position:relative}
 .sec-head p{color:var(--muted);font-size:1.05rem}
 
 /* ---------- Cards (glass) ---------- */
-.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .card{position:relative;border-radius:16px;padding:22px 20px;
   background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
   border:1px solid var(--line);backdrop-filter:blur(8px);
@@ -153,17 +162,31 @@ section{padding:92px 0;position:relative}
 .step .tools{margin-top:12px;font-family:var(--font-mono);font-size:.7rem;color:var(--cyan);border-top:1px solid var(--line);padding-top:10px}
 .step:hover{box-shadow:0 20px 50px -24px rgba(34,211,238,.6)}
 
-.feature-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
-.f-card{padding:28px 26px}
-.f-card:hover{box-shadow:0 24px 60px -26px rgba(155,123,255,.65)}
-.f-ico{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;
-  background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.28);box-shadow:inset 0 0 18px -6px rgba(34,211,238,.5)}
-.f-card:nth-child(2) .f-ico{background:rgba(62,242,179,.1);border-color:rgba(62,242,179,.3);box-shadow:inset 0 0 18px -6px rgba(62,242,179,.5)}
-.f-card:nth-child(3) .f-ico{background:rgba(155,123,255,.1);border-color:rgba(155,123,255,.3);box-shadow:inset 0 0 18px -6px rgba(155,123,255,.5)}
-.f-card:nth-child(4) .f-ico{background:rgba(236,95,208,.1);border-color:rgba(236,95,208,.3);box-shadow:inset 0 0 18px -6px rgba(236,95,208,.5)}
-.f-card h3{font-size:1.16rem;margin-bottom:9px}
-.f-card p{color:var(--muted);font-size:.95rem}
-.f-card code{font-family:var(--font-mono);font-size:.8rem;color:var(--signal);background:rgba(62,242,179,.08);padding:1px 6px;border-radius:5px}
+
+/* ---------- Penalty model ---------- */
+.pm-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:20px;align-items:stretch}
+.pm-grid>*{min-width:0}
+.pm-card{padding:26px 24px}
+.pm-card h3{font-size:1.1rem;margin-bottom:14px}
+.eq{font-family:var(--font-mono);font-size:.84rem;line-height:2.1;color:#cfe0ff;
+  background:rgba(3,6,16,.55);border:1px solid var(--line);border-radius:12px;padding:16px 16px;overflow-x:auto;white-space:nowrap}
+.eq .w{color:var(--cyan)}
+.eq .f{color:var(--signal)}
+.eq .n{color:#ffb4a2}
+.pm-note{color:var(--muted);font-size:.9rem;margin-top:14px}
+.pm-note code{font-family:var(--font-mono);font-size:.8rem;color:var(--signal)}
+.wrow{display:grid;grid-template-columns:1fr 128px 46px;align-items:center;gap:12px;margin-bottom:13px}
+.wname{font-size:.9rem}
+.wname code{font-family:var(--font-mono);font-size:.76rem;color:var(--muted)}
+.wtrack{height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.wfill{display:block;height:100%;border-radius:99px}
+.wval{font-family:var(--font-mono);font-size:.84rem;text-align:right;color:var(--text)}
+.feat-list{list-style:none;margin-top:4px}
+.feat-list li{display:flex;gap:10px;font-size:.9rem;color:var(--muted);padding:7px 0;border-top:1px solid var(--line)}
+.feat-list li:first-child{border-top:0}
+.feat-list b{color:var(--text);font-weight:600;font-family:var(--font-mono);font-size:.8rem;flex:0 0 86px}
+.steps-note{margin-top:18px;color:var(--muted);font-size:.9rem}
+.steps-note code{font-family:var(--font-mono);font-size:.8rem;color:var(--signal)}
 
 /* ---------- Install ---------- */
 .install-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
@@ -176,6 +199,7 @@ section{padding:92px 0;position:relative}
 .code-body code{font-family:var(--font-mono);font-size:.85rem;color:#cfe0ff;line-height:1.75}
 .code-body .tok{color:var(--signal)}
 .code-body .str{color:#ffb4a2}
+.code-body .cmt{color:#6f7da6;font-style:italic}
 .copy-btn{position:absolute;top:10px;right:10px;background:rgba(255,255,255,.08);border:1px solid var(--line);color:#cfe0ff;font-family:var(--font-mono);font-size:.7rem;padding:5px 10px;border-radius:7px;cursor:pointer;transition:background .2s,color .2s}
 .copy-btn:hover{background:rgba(255,255,255,.16)}
 .copy-btn.done{color:var(--signal);border-color:rgba(62,242,179,.5)}
@@ -187,6 +211,9 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
 .foot-col h4{font-family:var(--font-display);font-size:.76rem;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin-bottom:13px}
 .foot-col a{display:block;color:var(--muted);font-size:.92rem;margin-bottom:9px;transition:color .2s}
 .foot-col a:hover{color:var(--text)}
+.foot-cite{border-top:1px solid var(--line);padding-top:20px;margin-bottom:20px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.foot-cite .k{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);flex:0 0 auto}
+.foot-cite p{color:var(--muted);font-size:.86rem;max-width:72ch}
 .foot-bottom{border-top:1px solid var(--line);padding-top:20px;font-size:.82rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 
 /* reveal */
@@ -198,9 +225,12 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
   .hero-grid{grid-template-columns:1fr;gap:40px}
   .hero h1{font-size:2.7rem}
   .steps{grid-template-columns:repeat(2,1fr)}
-  .install-grid,.feature-grid{grid-template-columns:1fr}
+  .install-grid,.pm-grid{grid-template-columns:1fr}
 }
 @media (max-width:640px){
+  .eq{font-size:.76rem}
+  .wrow{grid-template-columns:1fr 84px 42px;gap:10px}
+  .wname{font-size:.84rem}
   .nav-links{position:absolute;top:66px;left:0;right:0;background:var(--bg-2);flex-direction:column;gap:0;padding:8px 24px 18px;border-bottom:1px solid var(--line);display:none}
   .nav-links.open{display:flex}
   .nav-links li{width:100%;padding:9px 0}
@@ -209,6 +239,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
   .steps{grid-template-columns:1fr}
 }
 </style>
+<noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 </head>
 <body>
 <div class="bg-fx"><span class="orb a"></span><span class="orb b"></span><span class="orb c"></span></div>
@@ -227,7 +258,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
       </a>
       <ul class="nav-links" id="navlinks">
         <li><a href="#pipeline">Pipeline</a></li>
-        <li><a href="#features">Design rules</a></li>
+        <li><a href="#penalty">Penalty model</a></li>
         <li><a href="#install">Install</a></li>
         <li><a href="https://sites.google.com/view/cmdxlab-hallym/home" target="_blank" rel="noopener">CMDx Lab</a></li>
         <li><a href="https://github.com/BKoo-Codes/REDLock" target="_blank" rel="noopener" class="nav-cta">
@@ -235,7 +266,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
           GitHub
         </a></li>
       </ul>
-      <button class="hamburger" id="hamburger" aria-label="Menu">
+      <button class="hamburger" id="hamburger" aria-label="Menu" aria-expanded="false" aria-controls="navlinks">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
     </nav>
@@ -263,7 +294,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
 
       <!-- SIGNATURE: glowing padlock schematic -->
       <div class="figure-wrap reveal">
-        <div class="cap"><span>padlock probe · anatomy</span><span>φ29 RCA → Cas12a</span></div>
+        <div class="cap"><span>padlock probe · anatomy</span><span>φ29 RCA → Cas12a readout</span></div>
         <svg class="padlock-svg" viewBox="0 0 520 470" role="img" aria-label="Padlock probe binding a target miRNA">
           <defs>
             <filter id="neon" x="-60%" y="-60%" width="220%" height="220%">
@@ -315,7 +346,7 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
 
           <!-- labels -->
           <line class="leader" x1="290" y1="76" x2="290" y2="54"/>
-          <text class="lbl lbl-core" x="290" y="46" text-anchor="middle">Cas12a core</text>
+          <text class="lbl lbl-core" x="290" y="46" text-anchor="middle">CRISPR detection site</text>
           <line class="leader" x1="118" y1="202" x2="66" y2="182"/>
           <text class="lbl lbl-sm" x="68" y="176" text-anchor="end">Spacer</text>
           <line class="leader" x1="378" y1="300" x2="432" y2="292"/>
@@ -339,45 +370,51 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
     <div class="container">
       <div class="sec-head reveal">
         <span class="eyebrow">Workflow</span>
-        <h2>Five steps, <span class="grad-text">one command</span></h2>
-        <p>Each step is a module in the <span class="mono">padlock_design</span> package — run the full chain from the GUI or the CLI.</p>
+        <h2>Four steps, <span class="grad-text">one command</span></h2>
+        <p>From a target miRNA sequence to ranked, screened candidates — run the whole chain from the Streamlit GUI or the CLI.</p>
       </div>
       <div class="steps">
-        <div class="card step reveal"><span class="num">01</span><h3>Sequence pools</h3><p>Generate and pre-filter spacer and Cas12a-core candidates by length, GC, and Tm.</p><div class="tools">assembler · filters</div></div>
-        <div class="card step reveal"><span class="num">02</span><h3>Assemble &amp; filter</h3><p>Build 5′arm · spacer · core · short spacer · 3′arm, then enforce structure rules.</p><div class="tools">assemble_padlock</div></div>
-        <div class="card step reveal"><span class="num">03</span><h3>Stability</h3><p>Nearest-neighbor Tm / ΔG plus RNAfold &amp; RNAcofold from ViennaRNA.</p><div class="tools">thermo · utils</div></div>
-        <div class="card step reveal"><span class="num">04</span><h3>Specificity</h3><p>NCBI BLAST screen for contiguous and 3′-end matches against the transcriptome.</p><div class="tools">blast · classify_hit</div></div>
-        <div class="card step reveal"><span class="num">05</span><h3>Export</h3><p>Ranked candidates with full metrics written to a timestamped Excel report.</p><div class="tools">reporter</div></div>
+        <div class="card step reveal"><span class="num">01</span><h3>Candidate generation</h3><p>Binding arms chosen by minimizing the Tm difference between them; 10&nbsp;nt spacer and 20&nbsp;nt CRISPR site sampled at 40–60% GC.</p><div class="tools">assembler</div></div>
+        <div class="card step reveal"><span class="num">02</span><h3>Rule-based filtering</h3><p>Removes homopolymers, hairpins, tandem repeats and palindromes, plus cross-hybridization between modules, with the arms, or with the target.</p><div class="tools">filters</div></div>
+        <div class="card step reveal"><span class="num">03</span><h3>Penalty-based ranking</h3><p>Five interpretable features score every survivor, so the most promising probes rise to the top before anything is synthesized.</p><div class="tools">pipeline · thermo</div></div>
+        <div class="card step reveal"><span class="num">04</span><h3>Off-target screening</h3><p>BLASTn against NCBI RefSeq RNA (<span class="mono">taxid 9606</span>), rejecting ≥90% identity, ≥15&nbsp;nt contiguous, or ≥13&nbsp;nt 3′-terminal matches.</p><div class="tools">pipeline · reporter</div></div>
       </div>
+      <p class="steps-note reveal">Three candidates are returned by default, in roughly ten minutes, with every metric written to a timestamped Excel report. All parameters are adjustable in the GUI.</p>
     </div>
   </section>
 
   <div class="divider"></div>
 
-  <!-- FEATURES -->
-  <section id="features">
+  <!-- PENALTY MODEL -->
+  <section id="penalty">
     <div class="container">
       <div class="sec-head reveal">
-        <span class="eyebrow">Design rules</span>
-        <h2>Why the candidates <span class="grad-text">hold up</span></h2>
-        <p>Every probe passes the same thermodynamic and structural checks the wet lab would demand.</p>
+        <span class="eyebrow">Penalty model</span>
+        <h2>Ranking probes <span class="grad-text">before the bench</span></h2>
+        <p>Candidates are scored by five interpretable features rather than global folding energy alone, so a fold that lands on a functional region is penalized for where it sits, not just how stable it is.</p>
       </div>
-      <div class="feature-grid">
-        <div class="card f-card reveal">
-          <div class="f-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
-          <h3>Structure filtering</h3><p>Rejects long homopolymers, GC blocks, self-complementarity, and cross-hybridization so probes fold cleanly. <code>filters.py</code></p>
+      <div class="pm-grid">
+        <div class="card pm-card reveal">
+          <h3>The score</h3>
+          <div class="eq"><span class="n">Penalty</span> = <span class="w">w₁</span>·<span class="f">f</span><sub>GC,low</sub> + <span class="w">w₂</span>·<span class="f">f</span><sub>GC,high</sub> + <span class="w">w₃</span>·<span class="f">f</span><sub>ΔG</sub> + <span class="w">w₄</span>·<span class="f">f</span><sub>arm</sub> + <span class="w">w₅</span>·<span class="f">f</span><sub>cas</sub><br>
+<span class="n">S/N</span><sub>pred</sub> = max(1.0, 6.0 − <span class="n">Penalty</span>)</div>
+          <ul class="feat-list">
+            <li><b>f<sub>GC,low</sub></b><span>Spacer GC content below 40%</span></li>
+            <li><b>f<sub>GC,high</sub></b><span>Spacer GC content above 60%</span></li>
+            <li><b>f<sub>ΔG</sub></b><span>Global self-folding stability, as a sigmoid centred at −4.0 kcal/mol</span></li>
+            <li><b>f<sub>arm</sub></b><span>A fold involving either miRNA-binding arm (≥4 paired nt)</span></li>
+            <li><b>f<sub>cas</sub></b><span>A fold involving the CRISPR detection site (≥6 paired nt)</span></li>
+          </ul>
+          <p class="pm-note">Lower is better. All parameters live in one place — <code>PENALTY_WEIGHTS</code> in <code>pipeline.py</code>.</p>
         </div>
-        <div class="card f-card reveal">
-          <div class="f-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3ef2b3" stroke-width="2"><path d="M12 3v18M5 8l7-5 7 5"/></svg></div>
-          <h3>Cas12a-aware cores</h3><p>Core sequences avoid PAM-like motifs and hold a balanced base window for reliable collateral cleavage. <code>cas12a_filter</code></p>
-        </div>
-        <div class="card f-card reveal">
-          <div class="f-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9b7bff" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/></svg></div>
-          <h3>Thermodynamic scoring</h3><p>Tm and folding ΔG under RCA salt conditions via Biopython and ViennaRNA DNA parameters. <code>thermo.py</code></p>
-        </div>
-        <div class="card f-card reveal">
-          <div class="f-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ec5fd0" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg></div>
-          <h3>Off-target BLAST</h3><p>Web BLAST flags contiguous runs and 3′-end homology, then sorts RNA vs genomic hits. <code>run_blast_validation</code></p>
+        <div class="card pm-card reveal">
+          <h3>Fitted weights</h3>
+          <div class="wrow"><span class="wname">Binding-arm fold <code>f_arm</code></span><span class="wtrack"><span class="wfill" style="width:100%;background:linear-gradient(90deg,#22d3ee,#3ef2b3)"></span></span><span class="wval">4.21</span></div>
+          <div class="wrow"><span class="wname">AT-rich spacer <code>f_GC,low</code></span><span class="wtrack"><span class="wfill" style="width:92%;background:linear-gradient(90deg,#3ef2b3,#38bdf8)"></span></span><span class="wval">3.88</span></div>
+          <div class="wrow"><span class="wname">Self-folding stability <code>f_ΔG</code></span><span class="wtrack"><span class="wfill" style="width:81%;background:linear-gradient(90deg,#38bdf8,#9b7bff)"></span></span><span class="wval">3.39</span></div>
+          <div class="wrow"><span class="wname">CRISPR-site fold <code>f_cas</code></span><span class="wtrack"><span class="wfill" style="width:62%;background:linear-gradient(90deg,#9b7bff,#ec5fd0)"></span></span><span class="wval">2.60</span></div>
+          <div class="wrow"><span class="wname">GC-rich spacer <code>f_GC,high</code></span><span class="wtrack"><span class="wfill" style="width:53%;background:linear-gradient(90deg,#ec5fd0,#ff6f6f)"></span></span><span class="wval">2.23</span></div>
+          <p class="pm-note">Weights were estimated from the measured signal-to-noise ratios of 24 miR-21-5p padlock probes, then held fixed when the model was tested on miR-141-3p and miR-375-3p.</p>
         </div>
       </div>
     </div>
@@ -390,8 +427,8 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
     <div class="container">
       <div class="sec-head reveal">
         <span class="eyebrow">Install &amp; run</span>
-        <h2>Up and running in <span class="grad-text">three lines</span></h2>
-        <p>The Streamlit GUI is the recommended way in; the CLI is there for batch runs.</p>
+        <h2>Running it <span class="grad-text">locally</span></h2>
+        <p>The Streamlit GUI is the recommended way in; the CLI is there for batch runs. Prefer not to install Python at all? Grab the Windows executable.</p>
       </div>
       <div class="install-grid">
         <div class="card code-card reveal">
@@ -404,19 +441,43 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
           </div>
         </div>
         <div class="card code-card reveal">
-          <div class="ch"><h3>2 · Launch the GUI</h3><span class="tag">recommended</span></div>
+          <div class="ch"><h3>2 · Install ViennaRNA</h3><span class="tag">required</span></div>
+          <div class="code-body">
+            <button class="copy-btn" data-copy="conda install -c bioconda viennarna">Copy</button>
+            <pre><code><span class="tok">conda</span> install -c bioconda viennarna
+<span class="cmt"># Windows: use the installer from tbi.univie.ac.at/RNA</span>
+<span class="cmt"># RNAfold must be on PATH, or pass --rnafold_path</span></code></pre>
+          </div>
+        </div>
+        <div class="card code-card reveal">
+          <div class="ch"><h3>3 · Launch the GUI</h3><span class="tag">recommended</span></div>
           <div class="code-body">
             <button class="copy-btn" data-copy="streamlit run app.py">Copy</button>
-            <pre><code><span class="tok">streamlit</span> run app.py</code></pre>
+            <pre><code><span class="tok">streamlit</span> run app.py
+
+<span class="cmt"># opens the design dashboard in your browser</span></code></pre>
+          </div>
+        </div>
+        <div class="card code-card reveal">
+          <div class="ch"><h3>No Python? Download the app</h3><span class="tag">windows</span></div>
+          <div class="code-body">
+            <pre><code><span class="cmt"># Standalone executable, ViennaRNA bundled</span>
+<span class="tok">REDLock_Tool.exe</span></code></pre>
+            <div style="padding:0 16px 18px">
+              <a href="https://github.com/BKoo-Codes/REDLock/releases" target="_blank" rel="noopener" class="btn btn-ghost" style="padding:10px 18px;font-size:.9rem">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+                GitHub Releases
+              </a>
+            </div>
           </div>
         </div>
         <div class="card code-card reveal" style="grid-column:1/-1">
           <div class="ch"><h3>Or run headless from the CLI</h3><span class="tag">batch</span></div>
           <div class="code-body">
-            <button class="copy-btn" data-copy='python main.py --target_name "hsa-miR-21-5p" --target_seq "UAGCUUAUCAGACUGAUGUUGA" --num_candidates 10 --output "results/my_design.xlsx"'>Copy</button>
+            <button class="copy-btn" data-copy='python main.py --target_name "hsa-miR-21-5p" --target_seq "UAGCUUAUCAGACUGAUGUUGA" --num_candidates 2000 --output "results/my_design.xlsx"'>Copy</button>
             <pre><code><span class="tok">python</span> main.py --target_name <span class="str">"hsa-miR-21-5p"</span> \
             --target_seq <span class="str">"UAGCUUAUCAGACUGAUGUUGA"</span> \
-            --num_candidates 10 \
+            --num_candidates 2000 \
             --output <span class="str">"results/my_design.xlsx"</span></code></pre>
           </div>
         </div>
@@ -436,12 +497,13 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
           </svg>
           <span><span class="grad-text">RED</span>Lock</span>
         </a>
-        <p>Padlock probe design for miRNA detection, developed at the Convergent Molecular Diagnostics Laboratory.</p>
+        <p>Developed at the Convergent Molecular Diagnostics Laboratory, Department of Biotechnology, Hallym University.</p>
       </div>
       <div class="foot-col">
-        <h4>Project</h4>
-        <a href="#pipeline">Pipeline</a><a href="#features">Design rules</a><a href="#install">Install</a>
-        <a href="https://github.com/BKoo-Codes/REDLock" target="_blank" rel="noopener">GitHub</a>
+        <h4>Resources</h4>
+        <a href="https://github.com/BKoo-Codes/REDLock" target="_blank" rel="noopener">Source code</a>
+        <a href="https://github.com/BKoo-Codes/REDLock/releases" target="_blank" rel="noopener">Download for Windows</a>
+        <a href="https://github.com/BKoo-Codes/REDLock/issues" target="_blank" rel="noopener">Report an issue</a>
       </div>
       <div class="foot-col">
         <h4>Lab</h4>
@@ -449,6 +511,10 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
         <a href="https://sites.google.com/view/cmdxlab-hallym/professor" target="_blank" rel="noopener">Prof. Bonhan Koo</a>
         <a href="https://sites.google.com/view/cmdxlab-hallym/publications" target="_blank" rel="noopener">Publications</a>
       </div>
+    </div>
+    <div class="foot-cite">
+      <span class="k">Citation</span>
+      <p>REDLock: a predictive platform for padlock probe design in one-pot CRISPR-based microRNA detection. <em>Chemical Engineering Journal</em> (manuscript under review).</p>
     </div>
     <div class="foot-bottom">
       <span>© 2026 CMDx Lab, Hallym University · Chuncheon, Gangwon-do</span>
@@ -460,8 +526,9 @@ footer{border-top:1px solid var(--line);padding:56px 0 34px;background:linear-gr
 <script>
 const burger=document.getElementById('hamburger');
 const links=document.getElementById('navlinks');
-burger.addEventListener('click',()=>links.classList.toggle('open'));
-links.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>links.classList.remove('open')));
+const setMenu=open=>{links.classList.toggle('open',open);burger.setAttribute('aria-expanded',String(open))};
+burger.addEventListener('click',()=>setMenu(!links.classList.contains('open')));
+links.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>setMenu(false)));
 
 document.querySelectorAll('.copy-btn').forEach(btn=>{
   btn.addEventListener('click',()=>{
@@ -473,10 +540,14 @@ document.querySelectorAll('.copy-btn').forEach(btn=>{
   });
 });
 
-const io=new IntersectionObserver((entries)=>{
-  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}});
-},{threshold:.14});
-document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+if('IntersectionObserver' in window){
+  const io=new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}});
+  },{threshold:.14});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+}else{
+  document.querySelectorAll('.reveal').forEach(el=>el.classList.add('in'));
+}
 </script>
 </body>
 </html>
