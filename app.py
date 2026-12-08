@@ -705,7 +705,7 @@ if st.session_state.results is not None:
     _sec("Ranked Candidates")
     st.caption("Lower **Penalty Score** = better. **Warning** flags an over-structured 5′ arm or Cas12a zone.")
     _preferred = [
-        "Candidate ID", "Penalty Score", "Warning", "Spacer GC%",
+        "Candidate ID", "Penalty Score", "Predicted S/N", "Warning", "Spacer GC%",
         "Padlock Tm", "Padlock ΔG (kcal/mol)", "Calculated ΔG",
         "Padlock Sequence (5'-P)", "Spacer (Pad)", "Cas12a Core (Pad)",
         "crRNA Spacer (RNA)", "Cas12a Target on RCA (5to3)",
@@ -717,6 +717,7 @@ if st.session_state.results is not None:
         hide_index=True,
         column_config={
             "Penalty Score": st.column_config.NumberColumn("Penalty Score", format="%.4f"),
+            "Predicted S/N": st.column_config.NumberColumn("Predicted S/N", format="%.2f"),
         },
     )
 

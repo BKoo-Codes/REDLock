@@ -74,13 +74,21 @@ S/N_pred = max(1.0, Baseline − Penalty)        Baseline = 6.0
 | `f_GC,low` | 1 if spacer GC% < 40 | 3.88 |
 | `f_GC,high` | 1 if spacer GC% > 60 | 2.23 |
 | `f_ΔG` | `1 / (1 + exp(k·(ΔG_fold − center)))`, center = −4.0 kcal/mol, k = 1.0 | 3.39 |
-| `f_arm` | 1 if ΔG_fold > −5.0 and a binding arm has ≥ 4 paired nt | 4.21 |
+| `f_arm` | 1 if ΔG_fold > −5.0 and *either* binding arm has ≥ 4 paired nt | 4.21 |
 | `f_cas` | 1 if ΔG_fold > −5.0 and the Cas12a site has ≥ 6 paired nt | 2.60 |
 
+`N_pair` for a region is the larger of the counts of opening and closing brackets
+inside it, since a bracket in the region may pair with a partner outside it.
+
 Weights were estimated from the measured performance of 24 miR-21-5p padlock
-probes. All model parameters are defined once in `padlock_design/pipeline.py`
-(`PENALTY_WEIGHTS`, `SIGMOID_CENTER`, `SIGMOID_K`, `ARM_PAIR_THRESHOLD`,
-`CAS_PAIR_THRESHOLD`).
+probes. The table shows them rounded as the manuscript prints them; the code
+carries the fitted values (3.880 / 2.225 / 3.391 / 4.210 / 2.598), which
+reproduce the published penalty scores exactly. All model parameters are defined
+once in `padlock_design/pipeline.py` (`PENALTY_WEIGHTS`, `SIGMOID_CENTER`,
+`SIGMOID_K`, `ARM_PAIR_THRESHOLD`, `CAS_PAIR_THRESHOLD`, `SN_BASELINE`).
+
+Each candidate is reported with both its penalty score and the predicted
+signal-to-noise ratio derived from it.
 
 ## Default design parameters
 

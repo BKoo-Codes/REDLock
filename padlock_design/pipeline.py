@@ -27,13 +27,23 @@ POOL_CACHE_VERSION = 2
 # Weights were re-estimated on the expanded training set of 24 miR-21-5p
 # padlock probes. The earlier 18-probe fit (gc_low 4.176, gc_high 2.453,
 # dg 3.026, arm 5.172, cas 2.854) is superseded by these values.
+# The manuscript prints these rounded to two decimals (3.88 / 2.23 / 3.39 /
+# 4.21 / 2.60); the values below are the fitted weights the rounding came from.
+# Using the rounded values scores PL-141-P3 at 6.6097, which prints as 6.61
+# instead of the published 6.60 - the fitted values reproduce all eight penalty
+# scores in Tables S8 and S9 exactly.
 PENALTY_WEIGHTS = {
-    "gc_low":  3.88,   # w1: AT-rich spacer (GC% < 40)
-    "gc_high": 2.23,   # w2: GC-rich spacer (GC% > 60)
-    "dg":      3.39,   # w3: global self-folding stability
-    "arm":     4.21,   # w4: fold involving a miRNA-binding arm
-    "cas":     2.60,   # w5: fold involving the Cas12a detection site
+    "gc_low":  3.880,  # w1: AT-rich spacer (GC% < 40)
+    "gc_high": 2.225,  # w2: GC-rich spacer (GC% > 60)
+    "dg":      3.391,  # w3: global self-folding stability
+    "arm":     4.210,  # w4: fold involving either miRNA-binding arm
+    "cas":     2.598,  # w5: fold involving the Cas12a detection site
 }
+
+# S/N_pred = max(SN_FLOOR, SN_BASELINE - Penalty)  -- Eq. (7). The baseline was
+# fixed a priori at the maximum S/N observed across the training probes.
+SN_BASELINE = 6.0
+SN_FLOOR = 1.0
 
 # f_dG = 1 / (1 + exp(SIGMOID_K * (dG_fold - SIGMOID_CENTER)))   -- Eq. (3).
 # k = 1.0 gave the highest LOOCV Spearman rho across the 21 tested
@@ -303,6 +313,7 @@ def calc_penalty_score(row):
         'f_arm'         : far,
         'f_cas'         : fcs,
         'Penalty Score' : penalty,
+        'Predicted S/N' : max(SN_FLOOR, SN_BASELINE - penalty),
         'Warning'       : '+'.join(warn) if warn else 'OK',
     })
 
@@ -372,7 +383,7 @@ def analyze_and_sort_padlocks(df, dg_threshold=DG_THRESHOLD_DEFAULT, rnafold_pat
         sorted_df = filtered_df.reindex(
             columns=list(filtered_df.columns) + ['Spacer GC%', 'f_gc_low', 'f_gc_high',
                                                  'f_dg', 'f_arm', 'f_cas',
-                                                 'Penalty Score', 'Warning'])
+                                                 'Penalty Score', 'Predicted S/N', 'Warning'])
     
     print("-" * 85)
     print(f"Filtering complete!")
